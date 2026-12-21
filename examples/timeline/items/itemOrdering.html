@@ -43,6 +43,14 @@
       >
     </p>
 
+    <p>
+      <label for="stacking"
+        ><input type="checkbox" id="stacking" checked /> Stack overlapping
+        items.</label
+      >
+      Disabling stacking allows items to overlap, even with custom ordering.
+    </p>
+
     <div id="visualization"></div>
 
     <script type="text/javascript">
@@ -82,6 +90,11 @@
         timeline.setOptions({
           order: ordering.checked ? customOrder : () => {},
         });
+      };
+
+      var stacking = document.getElementById("stacking");
+      stacking.onchange = function () {
+        timeline.setOptions({ stack: stacking.checked });
       };
     </script>
   </body>

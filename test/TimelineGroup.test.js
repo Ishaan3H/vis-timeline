@@ -37,7 +37,7 @@ const rangeItem = (id, startDay, endDay) => ({
   repositionX() {},
 });
 
-const createGroup = (options) => {
+const createGroup = (options, withSubgroups = true) => {
   const range = { start: 0, end: 20 * DAY };
   const itemSet = {
     options: {
@@ -49,7 +49,11 @@ const createGroup = (options) => {
     body: { emitter: { on() {}, off() {} }, range, xss: (html) => html },
     groupTouchParams: { isDragging: false },
   };
-  const group = new Group(1, { id: 1, subgroupStack: { a: true } }, itemSet);
+  const group = new Group(
+    1,
+    withSubgroups ? { id: 1, subgroupStack: { a: true } } : { id: 1 },
+    itemSet,
+  );
 
   // Two overlapping items in the first window, two more that overlap each other further on.
   const items = [
@@ -58,7 +62,10 @@ const createGroup = (options) => {
     rangeItem(3, 31, 40),
     rangeItem(4, 35, 45),
   ];
-  items.forEach((item) => group.add(item));
+  items.forEach((item) => {
+    if (!withSubgroups) delete item.data.subgroup;
+    group.add(item);
+  });
   group.order();
   group.isVisible = true;
 
@@ -82,6 +89,46 @@ describe("Timeline Group", () => {
 
   after(() => {
     internals.jsdom_global();
+  });
+
+  describe("disabled stacking with a custom order", () => {
+    for (const withSubgroups of [false, true]) {
+      for (const stackSubgroups of [false, true]) {
+        it(`keeps overlapping items at the same height (subgroups: ${withSubgroups}, stackSubgroups: ${stackSubgroups})`, () => {
+          const { group, items, range } = createGroup(
+            {
+              stack: false,
+              stackSubgroups,
+              order: (a, b) => a.id - b.id,
+            },
+            withSubgroups,
+          );
+          group._redrawItems(true, true, margin, range);
+
+          assert.notStrictEqual(items[0].top, null);
+          assert.strictEqual(items[0].top, items[1].top);
+
+          range.end = 50 * DAY;
+          group._redrawItems(true, true, margin, range);
+
+          assert.notStrictEqual(items[2].top, null);
+          assert.strictEqual(items[2].top, items[3].top);
+        });
+      }
+    }
+
+    it("removes existing stacking when stack is disabled", () => {
+      const { group, items, range } = createGroup({
+        order: (a, b) => a.id - b.id,
+      });
+      group._redrawItems(true, true, margin, range);
+      assert.notStrictEqual(items[0].top, items[1].top);
+
+      group.itemSet.options.stack = false;
+      group._redrawItems(true, true, margin, range);
+
+      assert.strictEqual(items[0].top, items[1].top);
+    });
   });
 
   describe("subgroup stacking", () => {
